@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Clayden Organic Chemistry Style — High School IUPAC Samples</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #FFFFFF;
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", "Liberation Sans", Arial, sans-serif;
+    }
+    #stage {
+      display: block;
+      width: 1920px;
+      height: 1080px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="beats_data.js"></script>
+  <script src="clayden_chem.js"></script>
+  <script>
+  (function () {
+    "use strict";
+    const C = window.ClaydenChem;
+    const P = C.PALETTE;
+    const F = C.FONTS;
+    const W = 1920;
+    const H = 1080;
+    const DPR = 2;
+
+    const canvas = document.getElementById("stage");
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    const ctx = canvas.getContext("2d");
+
+    // Default fallback timing if beats_data.js hasn't been regenerated yet
+    const DEFAULT_TIMING = {
+      fps: 30,
+      width: 1920,
+      height: 1080,
+      duration: 28.5,
+      beats: [
+        { id: "A1", style: 0, start: 0.0,  end: 4.8,  subtitle: "方案 A · 经典牛津教科书风：朱红键线勾勒主链，黑字突出主官能团" },
+        { id: "A2", style: 0, start: 4.8,  end: 9.5,  subtitle: "正误编号对照：主官能团羟基位号最小 → 4-甲基-2-戊醇" },
+        { id: "B1", style: 1, start: 9.5,  end: 14.3, subtitle: "方案 B · 暖纸手绘墨韵风：等长六碳主链，选支链最多的路径" },
+        { id: "B2", style: 1, start: 14.3, end: 19.0, subtitle: "取代基“先简后繁”动态排序 → 2-甲基-3-乙基己烷" },
+        { id: "C1", style: 2, start: 19.0, end: 23.8, subtitle: "方案 C · 现代动态图谱工作台：右侧官能团优先级阶梯实时联动" },
+        { id: "C2", style: 2, start: 23.8, end: 28.5, subtitle: "羧基碳固定为 1 号碳，三要素模块拼接 → 3-羟基丁酸" },
+      ],
+    };
+
+    const TIMING = window.__SAMPLE_TIMING__ || DEFAULT_TIMING;
+    const BEATS = TIMING.beats;
+
+    // Group beat intervals per style (0 = Style A, 1 = Style B, 2 = Style C)
+    function styleSpan(styleIdx) {
+      const group = BEATS.filter((b) => b.style === styleIdx);
+      return {
+        start: group[0].start,
+        mid: group[0].end,
+        end: group[group.length - 1].end,
+        b1: group[0],
+        b2: group[group.length - 1],
+      };
+    }
+    const SPANS = [styleSpan(0), styleSpan(1), styleSpan(2)];
+
+    window.__VIDEO_META__ = {
+      width: W,
+      height: H,
+      fps: TIMING.fps || 30,
+      duration: TIMING.duration,
+    };
+
+    function getActiveBeat(t) {
+      for (let i = 0; i < BEATS.length; i++) {
+        if (t >= BEATS[i].start && t < BEATS[i].end) return BEATS[i];
+      }
+      return BEATS[BEATS.length - 1];
+    }
+
+    // =========================================================================
+    // STYLE A: Classic Clayden 2e Oxford Textbook (Pure White, Crimson + Black + Olive-Wrong)
+    // Demo molecule: 4-甲基-2-戊醇 (CH3-CH(OH)-CH2-CH(CH3)-CH3)
+    // =========================================================================
+    function renderStyleA(t, span) {
+      const p1 = C.invLerp(span.start, span.mid, t);
+      const p2 = C.invLerp(span.mid, span.end, t);
+      const overall = C.invLerp(span.start, span.end, t);
+
+      // Pure crisp Oxford textbook paper
+      ctx.fillStyle = P.paperWhite;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle textbook top header chrome (Clayden Ch.2 style)
+      const headE = C.easeOutCubic(C.invLerp(0.0, 0.18, p1));
+      ctx.save();
+      ctx.globalAlpha = headE;
+
+      // Running header
+      ctx.fillStyle = P.inkMuted;
+      ctx.font = `600 17px ${F.sans}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("CHAPTER 2   有机结构与 IUPAC 系统命名   ·   STYLE A", 142, 54);
+
+      // Signature Clayden Royal Purple Chapter Numeral
+      ctx.fillStyle = P.purple;
+      ctx.font = `700 68px ${F.serif}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("2", 102, 86);
+
+      // Deep Oxford Blue Section Title
+      ctx.fillStyle = P.oxfordBlue;
+      ctx.font = `700 40px ${F.sans}`;
+      ctx.textAlign = "left";
+      ctx.fillText("用编号定位官能团 · 经典牛津教科书风", 142, 102);
+
+      // Crisp textbook hairline rule
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(72, 136);
+      ctx.lineTo(1848, 136);
+      ctx.stroke();
+      ctx.restore();
+
+      C.drawStyleIndicator(ctx, 0);
+
+      // --- Left Main Stage: Correct 4-甲基-2-戊醇 ---
+      const L = 114;
+      const { pts, dx, dy } = C.buildZigzag(5, 420, 392, L, true);
+      // C0(1)=down, C1(2)=up(OH), C2(3)=down, C3(4)=up(Me), C4(5)=down
+      const ohPt = { x: pts[1].x, y: pts[1].y - L };
+      const mePt = { x: pts[3].x, y: pts[3].y - L };
+
+      // Parent chain highlight ribbon (sweeps smoothly across p1 0.42..0.78)
+      const ribbonP = C.invLerp(0.42, 0.78, p1);
+      C.drawChainRibbon(ctx, pts, {
+        progress: C.easeInOutCubic(ribbonP),
+        color: "rgba(198, 40, 40, 0.13)",
+        width: 34,
+      });
+
+      // Soft black-tinted functional group halo behind -OH
+      const ohHaloP = C.easeOutCubic(C.invLerp(0.55, 0.82, p1));
+      if (ohHaloP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = ohHaloP;
+        C.fillRoundRect(ctx, ohPt.x - 36, ohPt.y - 30, 88, 56, 14, "rgba(13, 78, 139, 0.09)", "rgba(13, 78, 139, 0.28)", 1.5);
+        ctx.restore();
+      }
+
+      // Draw carbon backbone bonds sequentially (Clayden Crimson #C62828)
+      for (let i = 0; i < 4; i++) {
+        const bp = C.easeOutCubic(C.invLerp(0.06 + i * 0.08, 0.24 + i * 0.08, p1));
+        C.drawBond(ctx, pts[i], pts[i + 1], { color: P.crimson, width: 4.4, progress: bp });
+      }
+      // Methyl branch on C4 (pts[3])
+      const meBondP = C.easeOutCubic(C.invLerp(0.32, 0.48, p1));
+      C.drawBond(ctx, pts[3], mePt, { color: P.crimson, width: 4.4, progress: meBondP });
+
+      // C-OH bond & OH label in Jet Black (authentic Clayden red-skeleton + black-FG!)
+      const ohBondP = C.easeOutCubic(C.invLerp(0.28, 0.48, p1));
+      C.drawBond(ctx, pts[1], ohPt, { color: P.ink, width: 4.4, trimEnd: 24, progress: ohBondP });
+      C.drawAtomLabel(ctx, "OH", ohPt.x, ohPt.y - 2, {
+        size: 38,
+        color: P.ink,
+        anchor: "first-char",
+        alpha: C.easeOutCubic(C.invLerp(0.38, 0.56, p1)),
+      });
+
+      // Authentic Clayden p. 19 Sage-Green Leader Annotations
+      C.drawLeaderCallout(
+        ctx,
+        { x: ohPt.x - 42, y: ohPt.y - 2 },
+        { x: ohPt.x - 98, y: ohPt.y - 2 },
+        { x: ohPt.x - 118, y: ohPt.y - 2 },
+        ["主官能团：羟基 (-OH)", "决定后缀“醇”与最小位号"],
+        { align: "right", color: P.oxfordBlue, lineColor: P.oxfordBlue, fontSize: 20, progress: C.invLerp(0.56, 0.86, p1) }
+      );
+
+      C.drawLeaderCallout(
+        ctx,
+        { x: mePt.x + 12, y: mePt.y + 8 },
+        { x: mePt.x + 64, y: mePt.y - 14 },
+        { x: mePt.x + 84, y: mePt.y - 14 },
+        ["支链：甲基 (-CH₃)", "键线端点隐含 3 个 H"],
+        { align: "left", color: P.sage, lineColor: P.sage, fontSize: 20, progress: C.invLerp(0.66, 0.94, p1) }
+      );
+
+      // Crisp Black Locants 1..5 popping cleanly in Beat A2 (0.04..0.52)
+      const locOffsets = [
+        { dx: -20, dy: 24 }, // 1 (down-left)
+        { dx: 32,  dy: -26 }, // 2 (up-right of C2, clear of OH bond)
+        { dx: 0,   dy: 34 }, // 3 (below C3)
+        { dx: 32,  dy: -26 }, // 4 (up-right of C4, clear of Me bond)
+        { dx: 20,  dy: 24 }, // 5 (down-right)
+      ];
+      for (let i = 0; i < 5; i++) {
+        const lp = C.invLerp(0.04 + i * 0.08, 0.18 + i * 0.08, p2);
+        C.drawLocant(ctx, i + 1, pts[i].x + locOffsets[i].dx, pts[i].y + locOffsets[i].dy, {
+          mode: "text",
+          color: i === 1 ? P.crimsonDark : P.ink,
+          size: i === 1 ? 27 : 24,
+          emphasize: i === 1,
+          emphRingColor: P.crimson,
+          progress: lp,
+        });
+      }
+
+      // Main caption under correct molecule (Clayden crimson title + green check)
+      const capP = C.easeOutCubic(C.invLerp(0.35, 0.62, p2));
+      if (capP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = capP;
+        const cx = 616;
+        const cy = 556;
+        C.fillRoundRect(ctx, cx - 220, cy - 28, 440, 56, 28, "#EEF8F2", "#9FD3B8", 1.6);
+        ctx.fillStyle = P.sage;
+        ctx.font = `700 26px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✓  正确命名：4-甲基-2-戊醇", cx, cy + 1);
+        ctx.restore();
+      }
+
+      // --- Right Top: Authentic Clayden Olive-Gold Wrong Numbering Comparison (Clayden p. 35!) ---
+      const wrongP = C.easeOutCubic(C.invLerp(0.08, 0.42, p2));
+      if (wrongP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = wrongP;
+        ctx.translate((1 - wrongP) * 20, 0);
+        C.fillRoundRect(ctx, 1272, 166, 576, 268, 12, P.oliveWrongBg, P.oliveWrongBorder, 1.5);
+
+        // Top badge
+        ctx.fillStyle = P.oliveWrong;
+        ctx.font = `700 20px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Clayden 正误对照 · 错误编号方向", 1298, 198);
+
+        // Mini molecule in Muted Olive-Gold (#928454)
+        const wL = 68;
+        const wZ = C.buildZigzag(5, 1442, 314, wL, true);
+        const wOH = { x: wZ.pts[1].x, y: wZ.pts[1].y - wL };
+        const wMe = { x: wZ.pts[3].x, y: wZ.pts[3].y - wL };
+        for (let i = 0; i < 4; i++) {
+          C.drawBond(ctx, wZ.pts[i], wZ.pts[i + 1], { color: P.oliveWrong, width: 3.1 });
+        }
+        C.drawBond(ctx, wZ.pts[3], wMe, { color: P.oliveWrong, width: 3.1 });
+        C.drawBond(ctx, wZ.pts[1], wOH, { color: P.oliveWrong, width: 3.1, trimEnd: 16 });
+        C.drawAtomLabel(ctx, "OH", wOH.x, wOH.y - 2, { size: 24, color: P.oliveWrong, anchor: "first-char" });
+
+        // Wrong reversed numbers 5, 4, 3, 2, 1
+        const wOff = [
+          { dx: -15, dy: 18 },
+          { dx: 20,  dy: -16 },
+          { dx: 0,   dy: 24 },
+          { dx: 20,  dy: -16 },
+          { dx: 15,  dy: 18 },
+        ];
+        for (let i = 0; i < 5; i++) {
+          C.drawLocant(ctx, 5 - i, wZ.pts[i].x + wOff[i].dx, wZ.pts[i].y + wOff[i].dy, {
+            mode: "text",
+            color: P.oliveWrong,
+            size: 19,
+          });
+        }
+
+        // Wrong label with crisp strikethrough note
+        ctx.fillStyle = P.oliveWrong;
+        ctx.font = `700 23px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.fillText("×  2-甲基-4-戊醇 （不正确的命名）", 1560, 396);
+        ctx.font = `500 17px ${F.sans}`;
+        ctx.fillText("官能团 -OH 编号为 4 > 2，违背主官能团最小位号原则", 1560, 421);
+        ctx.restore();
+      }
+
+      // --- Right Mid: Authentic Clayden Mint-Sage Margin Box (■) ---
+      C.drawClaydenMarginBox(
+        ctx,
+        1272,
+        456,
+        576,
+        158,
+        [
+          "中文系统命名与英文位置差异：",
+          "中文命名中，作后缀的主官能团位号",
+          "直接写在母体名前（如 2-戊醇），",
+          "取代基按“先简后繁”列于名称最前。",
+        ],
+        { progress: C.invLerp(0.75, 1.0, p1) }
+      );
+
+      // --- Bottom Left: Clean Textbook Name Dissection Table ---
+      const nameBoxP = C.easeOutCubic(C.invLerp(0.45, 0.78, p2));
+      if (nameBoxP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = nameBoxP;
+        ctx.translate(0, (1 - nameBoxP) * 14);
+        C.fillRoundRect(ctx, 72, 650, 1164, 268, 12, "#FFFFFF", "#DCE1E7", 1.5);
+
+        ctx.fillStyle = P.oxfordBlue;
+        ctx.font = `700 24px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("IUPAC 系统名称三要素拆解（Clayden Ch.2）", 104, 688);
+
+        ctx.strokeStyle = "#E5E7EB";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(104, 712);
+        ctx.lineTo(1204, 712);
+        ctx.stroke();
+
+        // Modular tiles (balanced across x = 104..1204)
+        const tiles = [
+          { x: 104, w: 252, top: "支链 + 位号", val: "4-甲基", col: P.sage, bg: P.sageLight, bd: P.sageBorder },
+          { x: 398, w: 222, top: "官能团位号", val: "2-", col: P.crimsonDark, bg: "#FDECEC", bd: "#F0B6B6" },
+          { x: 662, w: 234, top: "主链碳数", val: "戊 (5C)", col: P.crimson, bg: "#FFF5F5", bd: "#F1C4C4" },
+          { x: 938, w: 266, top: "主官能团后缀", val: "醇 (-OH)", col: P.oxfordBlue, bg: P.oxfordBlueTint, bd: P.oxfordBlueBorder },
+        ];
+        tiles.forEach((tl, idx) => {
+          const tp = C.easeOutBack(C.invLerp(0.50 + idx * 0.08, 0.68 + idx * 0.08, p2));
+          ctx.save();
+          ctx.globalAlpha = C.clamp01(tp);
+          C.fillRoundRect(ctx, tl.x, 738, tl.w, 108, 10, tl.bg, tl.bd, 1.5);
+          ctx.fillStyle = P.inkSub;
+          ctx.font = `600 17px ${F.sans}`;
+          ctx.textAlign = "center";
+          ctx.fillText(tl.top, tl.x + tl.w / 2, 766);
+          ctx.fillStyle = tl.col;
+          ctx.font = `700 32px ${F.sans}`;
+          ctx.fillText(tl.val, tl.x + tl.w / 2, 814);
+          ctx.restore();
+
+          if (idx < tiles.length - 1) {
+            ctx.fillStyle = P.inkMuted;
+            ctx.font = `700 28px ${F.sans}`;
+            ctx.textAlign = "center";
+            ctx.fillText("+", tl.x + tl.w + 21, 792);
+          }
+        });
+
+        // Final assembled line
+        ctx.fillStyle = P.ink;
+        ctx.font = `700 24px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.fillText("完整名称：", 104, 884);
+        ctx.fillStyle = P.crimson;
+        ctx.font = `700 32px ${F.sans}`;
+        ctx.fillText("4-甲基-2-戊醇", 232, 884);
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = `500 20px ${F.atom}`;
+        ctx.fillText("（英文对照：4-methylpentan-2-ol）", 472, 886);
+        ctx.restore();
+      }
+
+      // --- Bottom Right: Authentic Clayden Butter-Cream Yellow Rule Box (●) ---
+      C.drawClaydenRuleBox(
+        ctx,
+        1272,
+        650,
+        576,
+        268,
+        "准则 · 主官能团优先编号",
+        [
+          { text: "1. 选主链：必须包含主官能团的最长碳链", weight: 600 },
+          { text: "2. 编位次：从距主官能团最近一端起编", weight: 600 },
+          { text: "3. 定优劣：官能团 (-OH) > 烷基支链 (-CH₃)", weight: 700, color: P.crimsonDark },
+          { text: "4. 写名称：支链在前，母体与官能团后缀在后", weight: 500, color: P.inkSub },
+        ],
+        { progress: C.invLerp(0.18, 0.50, p2) }
+      );
+    }
+
+    // =========================================================================
+    // STYLE B: Warm Clayden Sketch & Ink Editorial (Warm Cream Paper + Path-Trace + Kinetic Sort)
+    // Demo molecule: 2-甲基-3-乙基己烷 (Competing 6C chains: 1 branch vs 2 branches!)
+    // =========================================================================
+    function renderStyleB(t, span) {
+      const p1 = C.invLerp(span.start, span.mid, t);
+      const p2 = C.invLerp(span.mid, span.end, t);
+
+      C.drawWarmPaperBackground(ctx, W, H);
+
+      // Editorial Serif Header
+      const headE = C.easeOutCubic(C.invLerp(0.0, 0.16, p1));
+      ctx.save();
+      ctx.globalAlpha = headE;
+      C.fillRoundRect(ctx, 72, 44, 240, 34, 17, "#F2E6D0", "#D9C39C", 1.2);
+      ctx.fillStyle = "#8C5412";
+      ctx.font = `700 16px ${F.sans}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("STYLE B · 暖纸手绘墨韵", 192, 62);
+
+      ctx.fillStyle = "#1F2937";
+      ctx.font = `700 40px ${F.serif}`;
+      ctx.textAlign = "left";
+      ctx.fillText("主链平局与“先简后繁” · 暖纸手绘墨韵风", 72, 110);
+      ctx.restore();
+
+      C.drawStyleIndicator(ctx, 1);
+
+      // --- Left Main Paper Sheet Card ---
+      ctx.save();
+      ctx.shadowColor = "rgba(122, 102, 72, 0.10)";
+      ctx.shadowBlur = 22;
+      ctx.shadowOffsetY = 6;
+      C.fillRoundRect(ctx, 72, 158, 1184, 548, 16, "#FFFDF9", "#E2D8C5", 1.6);
+      ctx.restore();
+
+      // Dynamic Path Status Banner inside main sheet
+      const pathSwitch = C.invLerp(0.50, 0.64, p1);
+      if (pathSwitch < 0.5) {
+        const a = C.easeOutCubic(C.invLerp(0.18, 0.32, p1)) * (1 - pathSwitch * 2);
+        if (a > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = a;
+          C.fillRoundRect(ctx, 106, 188, 560, 46, 23, "#FDF3E1", "#E0B672", 1.5);
+          ctx.fillStyle = P.ochre;
+          ctx.font = `700 21px ${F.sans}`;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText("测试路径 A：6 个碳 · 仅 1 个异丙基支链   ×", 132, 212);
+          ctx.restore();
+        }
+      } else {
+        const a = C.easeOutCubic((pathSwitch - 0.5) * 2);
+        ctx.save();
+        ctx.globalAlpha = a;
+        C.fillRoundRect(ctx, 106, 188, 610, 46, 23, "#E6EFF8", "#97B7DC", 1.5);
+        ctx.fillStyle = P.oxfordBlue;
+        ctx.font = `700 21px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✓  锁定主链 B：6 个碳 · 共 2 个支链（最多支链胜出！）", 132, 212);
+        ctx.restore();
+      }
+
+      // Build exact 120° geometry for 2-甲基-3-乙基己烷
+      // C1(up), C2(down, Me down), C3(up, Et up->up-right), C4(down), C5(up), C6(down)
+      const L = 104;
+      const { pts, dx, dy } = C.buildZigzag(6, 425, 434, L, false);
+      // pts[0]=C1(up), pts[1]=C2(down), pts[2]=C3(up), pts[3]=C4(down), pts[4]=C5(up), pts[5]=C6(down)
+      const mePt = { x: pts[1].x, y: pts[1].y + L };
+      const e1Pt = { x: pts[2].x, y: pts[2].y - L };
+      const e2Pt = { x: pts[2].x + dx, y: pts[2].y - L - dy };
+
+      // Animated Path A (Rejected): E2 -> E1 -> C3 -> C4 -> C5 -> C6 (6 carbons, 1 branch!)
+      const pathA_draw = C.invLerp(0.18, 0.46, p1);
+      const pathA_fade = 1 - C.invLerp(0.50, 0.66, p1);
+      if (pathA_draw > 0.01 && pathA_fade > 0.01) {
+        C.drawChainRibbon(ctx, [e2Pt, e1Pt, pts[2], pts[3], pts[4], pts[5]], {
+          progress: C.easeInOutCubic(pathA_draw),
+          color: "rgba(194, 120, 22, 0.24)",
+          width: 32,
+          alpha: pathA_fade,
+        });
+      }
+
+      // Animated Path B (Winning): C1 -> C2 -> C3 -> C4 -> C5 -> C6 (6 carbons, 2 branches!)
+      const pathB_draw = C.invLerp(0.56, 0.90, p1);
+      if (pathB_draw > 0.01) {
+        C.drawChainRibbon(ctx, pts, {
+          progress: C.easeInOutCubic(pathB_draw),
+          color: "rgba(13, 78, 139, 0.17)",
+          width: 34,
+        });
+      }
+
+      // Draw skeletal bonds in rich Burgundy-Crimson (#B32428)
+      const bondCol = "#B32428";
+      for (let i = 0; i < 5; i++) {
+        const bp = C.easeOutCubic(C.invLerp(0.02 + i * 0.04, 0.14 + i * 0.04, p1));
+        C.drawBond(ctx, pts[i], pts[i + 1], { color: bondCol, width: 4.5, progress: bp });
+      }
+      // Substituent bonds (highlight in Forest Sage once Path B locks!)
+      const subTint = C.invLerp(0.78, 0.98, p1);
+      const subColor = subTint > 0.5 ? P.sage : bondCol;
+      C.drawBond(ctx, pts[1], mePt, { color: subColor, width: 4.5, progress: C.easeOutCubic(C.invLerp(0.12, 0.24, p1)) });
+      C.drawBond(ctx, pts[2], e1Pt, { color: subColor, width: 4.5, progress: C.easeOutCubic(C.invLerp(0.16, 0.28, p1)) });
+      C.drawBond(ctx, e1Pt, e2Pt, { color: subColor, width: 4.5, progress: C.easeOutCubic(C.invLerp(0.22, 0.34, p1)) });
+
+      // Locant Pills 1..6 springing along the winning chain (Beat B2 0.02..0.44)
+      const bLocOff = [
+        { dx: -24, dy: -22 }, // 1
+        { dx: 32,  dy: 26 },  // 2 (right of down-pointing methyl)
+        { dx: -32, dy: -26 }, // 3 (left of up-pointing ethyl)
+        { dx: 0,   dy: 34 },  // 4
+        { dx: 0,   dy: -34 }, // 5
+        { dx: 24,  dy: 22 },  // 6
+      ];
+      for (let i = 0; i < 6; i++) {
+        const lp = C.invLerp(0.02 + i * 0.06, 0.14 + i * 0.06, p2);
+        const isBranchC = i === 1 || i === 2;
+        C.drawLocant(ctx, i + 1, pts[i].x + bLocOff[i].dx, pts[i].y + bLocOff[i].dy, {
+          mode: "pill",
+          color: isBranchC ? "#FFFFFF" : P.oxfordBlue,
+          bg: isBranchC ? P.oxfordBlue : "#FFFDF9",
+          border: P.oxfordBlue,
+          size: 21,
+          emphasize: isBranchC,
+          progress: lp,
+        });
+      }
+
+      // Sage-green Leader Callouts for Methyl & Ethyl
+      C.drawLeaderCallout(
+        ctx,
+        { x: mePt.x - 10, y: mePt.y - 12 },
+        { x: mePt.x - 80, y: mePt.y - 12 },
+        { x: mePt.x - 100, y: mePt.y - 12 },
+        ["2号位支链：甲基 (-CH₃)", "1 个碳 · 较简单基团"],
+        { align: "right", color: P.sage, lineColor: P.sage, fontSize: 20, progress: C.invLerp(0.18, 0.44, p2) }
+      );
+      C.drawLeaderCallout(
+        ctx,
+        { x: e2Pt.x + 12, y: e2Pt.y + 4 },
+        { x: e2Pt.x + 68, y: e2Pt.y + 4 },
+        { x: e2Pt.x + 88, y: e2Pt.y + 4 },
+        ["3号位支链：乙基 (-C₂H₅)", "2 个碳 · 较复杂基团"],
+        { align: "left", color: P.teal, lineColor: P.teal, fontSize: 20, progress: C.invLerp(0.28, 0.54, p2) }
+      );
+
+      // --- Right Top: Clayden Powder-Blue Context Card ---
+      C.drawClaydenBlueBox(
+        ctx,
+        1292,
+        158,
+        556,
+        262,
+        "主链等长怎么选？（最多支链原则）",
+        (c, bx, by, bw) => {
+          // Row 1: Path A
+          C.fillRoundRect(c, bx + 22, by + 6, bw - 44, 72, 10, "rgba(255,255,255,0.72)", "#D9B982", 1.3);
+          c.fillStyle = P.ochre;
+          c.font = `700 20px ${F.sans}`;
+          c.textAlign = "left";
+          c.textBaseline = "middle";
+          c.fillText("×  路径 A：6 个碳，仅 1 个支链", bx + 40, by + 30);
+          c.fillStyle = P.inkSub;
+          c.font = `500 17px ${F.sans}`;
+          c.fillText("（支链为较复杂的异丙基，舍去）", bx + 40, by + 58);
+
+          // Row 2: Path B
+          const winA = C.easeOutCubic(C.invLerp(0.55, 0.85, p1));
+          c.save();
+          c.globalAlpha = C.lerp(0.35, 1.0, winA);
+          C.fillRoundRect(c, bx + 22, by + 92, bw - 44, 76, 10, "#FFFFFF", P.oxfordBlue, 1.8);
+          c.fillStyle = P.oxfordBlue;
+          c.font = `700 20px ${F.sans}`;
+          c.fillText("✓  路径 B：6 个碳，含 2 个支链", bx + 40, by + 118);
+          c.fillStyle = P.sage;
+          c.font = `600 17px ${F.sans}`;
+          c.fillText("（甲基 + 乙基，支链更多 → 锁定主链！）", bx + 40, by + 148);
+          c.restore();
+        },
+        { progress: C.invLerp(0.10, 0.36, p1) }
+      );
+
+      // --- Right Bottom: Clayden Rule Box (先简后繁) ---
+      C.drawClaydenRuleBox(
+        ctx,
+        1292,
+        444,
+        556,
+        262,
+        "中文命名排序：先简后繁",
+        [
+          { text: "• 编号位次：从左端编得 2, 3（小于右端 4, 5）", weight: 600 },
+          { text: "• 简单基团在前：甲基 (-CH₃) 排在最前", weight: 600, color: P.sage },
+          { text: "• 复杂基团在后：乙基 (-C₂H₅) 排在后面", weight: 600, color: P.teal },
+          { text: "• 特别提示：英文按字母序，中文按先简后繁！", weight: 700, color: P.crimsonDark },
+        ],
+        { progress: C.invLerp(0.20, 0.50, p2) }
+      );
+
+      // --- Bottom Full-Width Kinetic Substituent Swap Bar ---
+      const barP = C.easeOutCubic(C.invLerp(0.32, 0.56, p2));
+      if (barP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = barP;
+        C.fillRoundRect(ctx, 72, 738, 1776, 184, 14, "#FFFDF9", "#DECFAF", 1.6);
+
+        ctx.fillStyle = "#6B4E24";
+        ctx.font = `700 21px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("动态排序演示 · 按“先简后繁”重排取代基", 108, 766);
+
+        // Swap progress (0 = [3-乙基] left, [2-甲基] right; 1 = [2-甲基] left, [3-乙基] right)
+        const swapT = C.easeInOutCubic(C.invLerp(0.56, 0.80, p2));
+        const slot1X = 112;
+        const slot2X = 432;
+        const slotW = 280;
+        const baseY = 808;
+        const arcLift = Math.sin(swapT * Math.PI) * 18;
+
+        // Card: 2-甲基 (moves from slot2 -> slot1, arching slightly UP)
+        const mX = C.lerp(slot2X, slot1X, swapT);
+        const mY = baseY - arcLift;
+        // Card: 3-乙基 (moves from slot1 -> slot2, arching slightly DOWN)
+        const eX = C.lerp(slot1X, slot2X, swapT);
+        const eY = baseY + arcLift * 0.6;
+
+        // Draw 3-乙基 card
+        C.fillRoundRect(ctx, eX, eY, slotW, 84, 12, "#E8F6F5", "#7EC5BF", 1.8);
+        ctx.fillStyle = P.teal;
+        ctx.font = `700 31px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.fillText("3-乙基", eX + slotW / 2, eY + 34);
+        ctx.fillStyle = P.inkSub;
+        ctx.font = `500 17px ${F.sans}`;
+        ctx.fillText("较复杂基团（后列）", eX + slotW / 2, eY + 65);
+
+        // Draw 2-甲基 card
+        C.fillRoundRect(ctx, mX, mY, slotW, 84, 12, P.sageLight, P.sageBorder, 2.0);
+        ctx.fillStyle = P.sage;
+        ctx.font = `700 31px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.fillText("2-甲基", mX + slotW / 2, mY + 34);
+        ctx.fillStyle = P.inkSub;
+        ctx.font = `500 17px ${F.sans}`;
+        ctx.fillText("较简单基团（前列）", mX + slotW / 2, mY + 65);
+
+        // Hyphen between slots
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = `700 30px ${F.sans}`;
+        ctx.fillText(swapT < 0.95 ? "⇄" : "—", 412, baseY + 42);
+
+        // Parent chain card: 己烷
+        const parentX = 758;
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = `700 28px ${F.sans}`;
+        ctx.fillText("+", 734, baseY + 42);
+        C.fillRoundRect(ctx, parentX, baseY, 224, 84, 12, "#E8F0FA", "#8FB0D9", 1.8);
+        ctx.fillStyle = P.oxfordBlue;
+        ctx.font = `700 33px ${F.sans}`;
+        ctx.fillText("己烷", parentX + 112, baseY + 34);
+        ctx.fillStyle = P.inkSub;
+        ctx.font = `500 17px ${F.sans}`;
+        ctx.fillText("6 碳主链母体", parentX + 112, baseY + 65);
+
+        // Final assembled result pill
+        const resP = C.easeOutCubic(C.invLerp(0.76, 0.94, p2));
+        ctx.save();
+        ctx.globalAlpha = resP;
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = `700 32px ${F.sans}`;
+        ctx.fillText("→", 1018, baseY + 42);
+
+        C.fillRoundRect(ctx, 1054, baseY - 2, 756, 88, 14, "#FDF2F2", P.crimson, 2.2);
+        ctx.fillStyle = P.crimson;
+        ctx.font = `700 40px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.fillText("2-甲基-3-乙基己烷", 1054 + 378, baseY + 33);
+        ctx.fillStyle = P.inkSub;
+        ctx.font = `500 18px ${F.sans}`;
+        ctx.fillText("先简后繁 · 支链最多 · 位次最小", 1054 + 378, baseY + 68);
+        ctx.restore();
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // STYLE C: Modern Clayden Interactive Blueprint (Priority Ladder + Modular Builder)
+    // Demo molecule: 3-羟基丁酸 (CH3-CH(OH)-CH2-COOH)
+    // =========================================================================
+    function renderStyleC(t, span) {
+      const p1 = C.invLerp(span.start, span.mid, t);
+      const p2 = C.invLerp(span.mid, span.end, t);
+
+      C.drawStudioBlueprintBackground(ctx, W, H);
+
+      // Sleek Modern Header
+      const headE = C.easeOutCubic(C.invLerp(0.0, 0.16, p1));
+      ctx.save();
+      ctx.globalAlpha = headE;
+      ctx.fillStyle = P.crimson;
+      ctx.fillRect(72, 48, 8, 66);
+      ctx.fillStyle = P.inkMuted;
+      ctx.font = `700 16px ${F.sans}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("STYLE C · CLAYDEN INTERACTIVE WORKBENCH", 96, 62);
+      ctx.fillStyle = P.ink;
+      ctx.font = `700 40px ${F.sans}`;
+      ctx.fillText("多官能团优先级与命名组装 · 现代动态图谱工作台", 96, 100);
+      ctx.restore();
+
+      C.drawStyleIndicator(ctx, 2);
+
+      // --- Left Card: Molecular Workbench (3-羟基丁酸) ---
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.06)";
+      ctx.shadowBlur = 24;
+      ctx.shadowOffsetY = 8;
+      C.fillRoundRect(ctx, 72, 152, 1108, 560, 16, "#FFFFFF", "#DCE2EA", 1.6);
+      ctx.restore();
+
+      // Top-left stage pill
+      C.fillRoundRect(ctx, 104, 182, 376, 40, 20, "#F8FAFC", "#CBD5E1", 1.2);
+      ctx.fillStyle = P.inkSub;
+      ctx.font = `600 18px ${F.sans}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText("目标分子：含羧基 + 羟基的双官能团酸", 126, 203);
+
+      // Build exact 120° geometry for 3-羟基丁酸 (C4=left .. C1=carboxyl right)
+      const L = 122;
+      const { pts, dx, dy } = C.buildZigzag(4, 378, 456, L, true);
+      // pts[0]=C4(down), pts[1]=C3(up, -OH up), pts[2]=C2(down), pts[3]=C1(up, =O up, -OH down-right)
+      const c3OH = { x: pts[1].x, y: pts[1].y - L };
+      const c1O = { x: pts[3].x, y: pts[3].y - L };
+      const c1OH = { x: pts[3].x + dx, y: pts[3].y + dy };
+
+      // Functional group focus halos (appear when priority scanner activates at p1 0.42+)
+      const scanP = C.easeOutCubic(C.invLerp(0.40, 0.72, p1));
+      if (scanP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = scanP;
+        // Carboxyl halo (-COOH) — Winning Principal Functional Group
+        C.fillRoundRect(ctx, pts[3].x - 42, c1O.y - 38, dx + 128, c1OH.y - c1O.y + 76, 20, "rgba(198, 40, 40, 0.08)", P.crimson, 2.0);
+        // Hydroxyl halo (-OH) — Demoted to Substituent
+        C.fillRoundRect(ctx, c3OH.x - 44, c3OH.y - 36, 108, L + 52, 20, P.tealSoft, P.teal, 1.8);
+
+        // Mini badges on halos
+        C.fillRoundRect(ctx, pts[3].x + 28, c1O.y - 54, 174, 34, 17, P.crimson, null);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 17px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.fillText("★ 主官能团 · 羧基", pts[3].x + 115, c1O.y - 36);
+
+        C.fillRoundRect(ctx, c3OH.x - 98, c3OH.y - 54, 178, 34, 17, P.teal, null);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText("降为取代基 · 羟基", c3OH.x - 9, c3OH.y - 36);
+        ctx.restore();
+      }
+
+      // Main 4-carbon chain ribbon (Beat C2 0.04..0.38, sweeping right-to-left from C1!)
+      const chainRevP = C.invLerp(0.04, 0.36, p2);
+      if (chainRevP > 0.01) {
+        C.drawChainRibbon(ctx, [pts[3], pts[2], pts[1], pts[0]], {
+          progress: C.easeInOutCubic(chainRevP),
+          color: "rgba(13, 78, 139, 0.14)",
+          width: 34,
+        });
+      }
+
+      // Draw C-C carbon backbone in Clayden Crimson
+      for (let i = 0; i < 3; i++) {
+        const bp = C.easeOutCubic(C.invLerp(0.05 + i * 0.08, 0.22 + i * 0.08, p1));
+        C.drawBond(ctx, pts[i], pts[i + 1], { color: P.crimson, width: 4.6, progress: bp });
+      }
+      // C3-OH bond & OH label
+      C.drawBond(ctx, pts[1], c3OH, {
+        color: P.ink,
+        width: 4.6,
+        trimEnd: 26,
+        progress: C.easeOutCubic(C.invLerp(0.18, 0.34, p1)),
+      });
+      C.drawAtomLabel(ctx, "OH", c3OH.x, c3OH.y - 2, {
+        size: 38,
+        color: P.ink,
+        anchor: "first-char",
+        alpha: C.easeOutCubic(C.invLerp(0.24, 0.40, p1)),
+      });
+
+      // C1=O carbonyl double bond & O label
+      C.drawBond(ctx, pts[3], c1O, {
+        order: 2,
+        color: P.ink,
+        width: 4.4,
+        doubleGap: 11.5,
+        trimEnd: 26,
+        progress: C.easeOutCubic(C.invLerp(0.22, 0.38, p1)),
+      });
+      C.drawAtomLabel(ctx, "O", c1O.x, c1O.y - 2, {
+        size: 38,
+        color: P.ink,
+        anchor: "center",
+        alpha: C.easeOutCubic(C.invLerp(0.28, 0.44, p1)),
+      });
+
+      // C1-OH carboxyl bond & OH label
+      C.drawBond(ctx, pts[3], c1OH, {
+        color: P.ink,
+        width: 4.6,
+        trimEnd: 26,
+        progress: C.easeOutCubic(C.invLerp(0.26, 0.42, p1)),
+      });
+      C.drawAtomLabel(ctx, "OH", c1OH.x, c1OH.y + 4, {
+        size: 38,
+        color: P.ink,
+        anchor: "first-char",
+        alpha: C.easeOutCubic(C.invLerp(0.32, 0.48, p1)),
+      });
+
+      // Circular Locant Tokens 1 -> 2 -> 3 -> 4 (RIGHT TO LEFT from C1 inside -COOH!)
+      const cLocs = [
+        { pt: pts[3], num: 1, dx: -36, dy: -28, bg: P.crimson, fg: "#FFFFFF", bd: P.crimson, emph: true },
+        { pt: pts[2], num: 2, dx: 0,   dy: 38,  bg: "#FFFFFF", fg: P.oxfordBlue, bd: P.oxfordBlue, emph: false },
+        { pt: pts[1], num: 3, dx: 36,  dy: -28, bg: P.teal,    fg: "#FFFFFF", bd: P.teal, emph: true },
+        { pt: pts[0], num: 4, dx: -26, dy: 28,  bg: "#FFFFFF", fg: P.oxfordBlue, bd: P.oxfordBlue, emph: false },
+      ];
+      cLocs.forEach((cl, idx) => {
+        const lp = C.invLerp(0.06 + idx * 0.08, 0.22 + idx * 0.08, p2);
+        C.drawLocant(ctx, cl.num, cl.pt.x + cl.dx, cl.pt.y + cl.dy, {
+          mode: "circle",
+          bg: cl.bg,
+          color: cl.fg,
+          border: cl.bd,
+          size: 23,
+          emphasize: cl.emph,
+          progress: lp,
+        });
+      });
+
+      // Crucial Clayden Callout: C1 is INSIDE the carboxyl group!
+      C.drawLeaderCallout(
+        ctx,
+        { x: pts[3].x - 10, y: pts[3].y + 24 },
+        { x: pts[3].x + 24, y: pts[3].y + 132 },
+        { x: pts[3].x + 48, y: pts[3].y + 132 },
+        ["关键易错点：羧基碳固定为 1 号碳！", "主链总共 4 个碳 → 母体为“丁酸”"],
+        { align: "left", color: P.crimsonDark, lineColor: P.crimson, fontSize: 20, progress: C.invLerp(0.18, 0.48, p2) }
+      );
+
+      // Left-bottom note on C4 methyl
+      C.drawLeaderCallout(
+        ctx,
+        { x: pts[0].x - 12, y: pts[0].y + 12 },
+        { x: pts[0].x - 74, y: pts[0].y + 84 },
+        { x: pts[0].x - 96, y: pts[0].y + 84 },
+        ["4 号端碳 (-CH₃)"],
+        { align: "right", color: P.inkSub, lineColor: "#94A3B8", fontSize: 19, progress: C.invLerp(0.28, 0.56, p2) }
+      );
+
+      // --- Right Card: Clayden Functional Group Priority Ladder ---
+      const ladP = C.easeOutCubic(C.invLerp(0.16, 0.44, p1));
+      if (ladP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = ladP;
+        ctx.translate((1 - ladP) * 20, 0);
+        C.fillRoundRect(ctx, 1214, 152, 634, 560, 16, "#FFFFFF", "#DCE2EA", 1.6);
+
+        ctx.fillStyle = P.oxfordBlue;
+        ctx.font = `700 25px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("官能团命名优先顺序阶梯", 1246, 194);
+        ctx.fillStyle = P.inkMuted;
+        ctx.font = `500 17px ${F.sans}`;
+        ctx.fillText("高优先级决定后缀与最小位号，低优先级降为前缀", 1246, 224);
+
+        const tiers = [
+          { rank: "1", name: "羧基", formula: "-COOH", suffix: "后缀：某酸", role: "win" },
+          { rank: "2", name: "酯基", formula: "-COOR", suffix: "后缀：某酸某酯", role: "dim" },
+          { rank: "3", name: "醛基", formula: "-CHO",  suffix: "后缀：某醛", role: "dim" },
+          { rank: "4", name: "酮羰基", formula: ">C=O", suffix: "后缀：某酮", role: "dim" },
+          { rank: "5", name: "羟基", formula: "-OH",   suffix: "前缀：羟基 / 后缀：某醇", role: "sub" },
+          { rank: "6", name: "重键 / 卤素", formula: "C=C · -X", suffix: "烯/炔 · 卤代 · 烷基", role: "dim" },
+        ];
+
+        const hiP = C.easeOutCubic(C.invLerp(0.45, 0.80, p1));
+        tiers.forEach((tr, idx) => {
+          const ry = 252 + idx * 72;
+          const rw = 570;
+          const rh = 60;
+          let bg = "#F8FAFC";
+          let bd = "#E2E8F0";
+          let badgeBg = "#CBD5E1";
+          let badgeFg = "#334155";
+          let nameCol = "#334155";
+          let alpha = 1;
+
+          if (tr.role === "win" && hiP > 0.05) {
+            bg = "#FEF2F2";
+            bd = P.crimson;
+            badgeBg = P.crimson;
+            badgeFg = "#FFFFFF";
+            nameCol = P.crimsonDark;
+          } else if (tr.role === "sub" && hiP > 0.05) {
+            bg = "#F0FDFA";
+            bd = P.teal;
+            badgeBg = P.teal;
+            badgeFg = "#FFFFFF";
+            nameCol = P.teal;
+          } else if (hiP > 0.05) {
+            alpha = C.lerp(1.0, 0.48, hiP);
+          }
+
+          ctx.save();
+          ctx.globalAlpha *= alpha;
+          C.fillRoundRect(ctx, 1246, ry, rw, rh, 10, bg, bd, tr.role === "dim" ? 1.2 : 2.0);
+
+          // Rank circle
+          ctx.beginPath();
+          ctx.arc(1276, ry + rh / 2, 16, 0, Math.PI * 2);
+          ctx.fillStyle = badgeBg;
+          ctx.fill();
+          ctx.fillStyle = badgeFg;
+          ctx.font = `700 18px ${F.atom}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tr.rank, 1276, ry + rh / 2 + 1);
+
+          // Group name & formula
+          ctx.fillStyle = nameCol;
+          ctx.font = `700 21px ${F.sans}`;
+          ctx.textAlign = "left";
+          ctx.fillText(tr.name, 1306, ry + rh / 2 + 1);
+
+          ctx.fillStyle = P.inkSub;
+          ctx.font = `600 18px ${F.atom}`;
+          ctx.fillText(tr.formula, idx === 5 ? 1438 : 1388, ry + rh / 2 + 1);
+
+          // Suffix / status tag on right
+          ctx.textAlign = "right";
+          if (tr.role === "win" && hiP > 0.4) {
+            ctx.fillStyle = P.crimson;
+            ctx.font = `700 19px ${F.sans}`;
+            ctx.fillText("★ 胜出 → 后缀“酸”", 1798, ry + rh / 2 + 1);
+          } else if (tr.role === "sub" && hiP > 0.4) {
+            ctx.fillStyle = P.teal;
+            ctx.font = `700 19px ${F.sans}`;
+            ctx.fillText("降级 → 前缀“羟基”", 1798, ry + rh / 2 + 1);
+          } else {
+            ctx.fillStyle = P.inkMuted;
+            ctx.font = `500 17px ${F.sans}`;
+            ctx.fillText(tr.suffix, 1798, ry + rh / 2 + 1);
+          }
+          ctx.restore();
+        });
+        ctx.restore();
+      }
+
+      // --- Bottom Full-Width Modular 3-Part Name Builder ---
+      const bldP = C.easeOutCubic(C.invLerp(0.32, 0.56, p2));
+      if (bldP > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = bldP;
+        ctx.translate(0, (1 - bldP) * 14);
+        C.fillRoundRect(ctx, 72, 742, 1776, 178, 16, "#FFFFFF", "#DCE2EA", 1.6);
+
+        ctx.fillStyle = P.ink;
+        ctx.font = `700 22px ${F.sans}`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("模块化名称组装台", 106, 776);
+
+        const mods = [
+          { x: 106, w: 300, label: "① 前缀取代基 + 位号", val: "3-羟基", sub: "C3 上的 -OH", col: P.teal, bg: "#F0FDFA", bd: "#8CD3CA" },
+          { x: 452, w: 260, label: "② 母体碳骨架", val: "丁", sub: "含羧基碳共 4 碳", col: P.oxfordBlue, bg: "#EEF4FC", bd: "#9FB8D9" },
+          { x: 758, w: 260, label: "③ 主官能团后缀", val: "酸", sub: "C1 羧基 (-COOH)", col: P.crimson, bg: "#FEF2F2", bd: "#F0B4B4" },
+        ];
+
+        mods.forEach((m, idx) => {
+          const mp = C.easeOutBack(C.invLerp(0.38 + idx * 0.11, 0.56 + idx * 0.11, p2));
+          ctx.save();
+          ctx.globalAlpha = C.clamp01(mp);
+          C.fillRoundRect(ctx, m.x, 800, m.w, 96, 12, m.bg, m.bd, 1.8);
+          ctx.fillStyle = P.inkSub;
+          ctx.font = `600 16px ${F.sans}`;
+          ctx.textAlign = "center";
+          ctx.fillText(m.label, m.x + m.w / 2, 822);
+          ctx.fillStyle = m.col;
+          ctx.font = `700 34px ${F.sans}`;
+          ctx.fillText(m.val, m.x + m.w / 2, 858);
+          ctx.fillStyle = P.inkMuted;
+          ctx.font = `500 15px ${F.sans}`;
+          ctx.fillText(m.sub, m.x + m.w / 2, 885);
+          ctx.restore();
+
+          if (idx < mods.length - 1) {
+            ctx.fillStyle = P.inkMuted;
+            ctx.font = `700 28px ${F.sans}`;
+            ctx.textAlign = "center";
+            ctx.fillText("+", m.x + m.w + 23, 848);
+          }
+        });
+
+        // Final assembled name card
+        const finP = C.easeOutBack(C.invLerp(0.72, 0.92, p2));
+        ctx.save();
+        ctx.globalAlpha = C.clamp01(finP);
+        ctx.fillStyle = P.crimson;
+        ctx.font = `700 32px ${F.sans}`;
+        ctx.textAlign = "center";
+        ctx.fillText("=", 1058, 848);
+
+        C.fillRoundRect(ctx, 1098, 798, 712, 100, 14, "#FEF2F2", P.crimson, 2.4);
+        ctx.fillStyle = P.crimson;
+        ctx.font = `700 44px ${F.sans}`;
+        ctx.fillText("3-羟基丁酸", 1454, 838);
+        ctx.fillStyle = P.inkSub;
+        ctx.font = `500 18px ${F.atom}`;
+        ctx.fillText("IUPAC 英文对照：3-hydroxybutanoic acid  |  请选择 A / B / C 风格", 1454, 876);
+        ctx.restore();
+
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // Deterministic Master Seek Entrypoint
+    // =========================================================================
+    function renderAt(tSec) {
+      const t = Math.max(0, Math.min(TIMING.duration, Number(tSec) || 0));
+      const beat = getActiveBeat(t);
+      const styleIdx = beat.style;
+      const span = SPANS[styleIdx];
+
+      ctx.save();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      if (styleIdx === 0) renderStyleA(t, span);
+      else if (styleIdx === 1) renderStyleB(t, span);
+      else renderStyleC(t, span);
+
+      // Subtle smooth crossfade at style transitions (0.25s)
+      const fadeIn = C.invLerp(span.start, span.start + 0.25, t);
+      const fadeOut = styleIdx < 2 ? 1 - C.invLerp(span.end - 0.22, span.end, t) : 1;
+      const edgeFade = Math.min(fadeIn, fadeOut);
+      if (edgeFade < 0.999) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - edgeFade) * 0.85})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Draw crisp subtitle pill synced to current beat
+      const subIn = C.invLerp(beat.start, beat.start + 0.22, t);
+      const subOut = 1 - C.invLerp(beat.end - 0.18, beat.end, t);
+      C.drawSubtitlePill(ctx, beat.subtitle, {
+        alpha: Math.min(subIn, subOut),
+        bg: styleIdx === 1 ? "rgba(255, 253, 249, 0.96)" : "rgba(255, 255, 255, 0.96)",
+        border: styleIdx === 1 ? "#D8C9AE" : "#D4DBE4",
+        accentColor: styleIdx === 1 ? P.oxfordBlue : P.crimson,
+      });
+
+      // Subtle bottom progress hairline (100% deterministic)
+      const progW = (t / Math.max(0.1, TIMING.duration)) * W;
+      ctx.fillStyle = "rgba(198, 40, 40, 0.16)";
+      ctx.fillRect(0, H - 5, W, 5);
+      ctx.fillStyle = P.crimson;
+      ctx.fillRect(0, H - 5, progW, 5);
+
+      ctx.restore();
+    }
+
+    window.__seekTo = function (tSec) {
+      renderAt(tSec);
+    };
+
+    // Initial preview frame if opened in a browser
+    renderAt(0.0);
+  })();
+  </script>
+</body>
+</html>
