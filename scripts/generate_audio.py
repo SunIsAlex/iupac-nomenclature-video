@@ -29,10 +29,9 @@ CACHE_DIR = ROOT / "build" / "tts_cache"
 BUILD_DIR = ROOT / "build"
 
 OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
-TTS_MODEL = "bytedance-seed/seed-tts-3-0"
-TTS_VOICE = "multi_male_yangguangjieshuonan_v3_uranus_bigtts"
-TTS_SPEED = 1.06
-TTS_INSTRUCTIONS = "清晰、沉稳、富有亲和力的中国高中化学老师科普讲解风格，重点口诀读音饱满有节奏，吐字准确自然。"
+TTS_MODEL = "stepfun/stepaudio-3-tts"
+TTS_VOICE = "elegantgentle-female"
+TTS_SPEED = 1.04
 
 SR = 48000
 LEAD_PAD = 0.55
@@ -247,10 +246,16 @@ def probe_duration(path: Path) -> float:
     return float(out)
 
 
+def normalize_for_stepaudio_tts(spoken: str) -> str:
+    """Fix StepAudio 3 tone on 羟 (reads 羟 as 4th tone qiàng; 抢 gives exact 3rd tone qiǎng)."""
+    return spoken.replace("羟基", "抢基")
+
+
 def synth_clip_openrouter(api_key: str, spoken: str, out_wav: Path):
-    cache_sig = f"{TTS_MODEL}|{TTS_VOICE}|{TTS_SPEED}|{TTS_INSTRUCTIONS}|{spoken}"
+    tts_input = normalize_for_stepaudio_tts(spoken)
+    cache_sig = f"{TTS_MODEL}|{TTS_VOICE}|{TTS_SPEED}|{tts_input}"
     key = hashlib.sha1(cache_sig.encode("utf-8")).hexdigest()[:16]
-    raw_cache = CACHE_DIR / f"or_{key}.wav"
+    raw_cache = CACHE_DIR / f"or_{key}.mp3"
 
     if not raw_cache.exists() or raw_cache.stat().st_size < 4096:
         headers = {
@@ -262,18 +267,22 @@ def synth_clip_openrouter(api_key: str, spoken: str, out_wav: Path):
         payload = {
             "model": TTS_MODEL,
             "voice": TTS_VOICE,
-            "input": spoken,
-            "instructions": TTS_INSTRUCTIONS,
+            "input": tts_input,
             "speed": TTS_SPEED,
-            "response_format": "wav",
+            "response_format": "mp3",
         }
         last_err = None
         for attempt in range(4):
             try:
                 resp = requests.post(OPENROUTER_SPEECH_URL, headers=headers, json=payload, timeout=90)
-                if resp.status_code == 200 and len(resp.content) > 4096 and resp.content[:4] == b"RIFF":
+                if resp.status_code == 200 and len(resp.content) > 4096 and not resp.content[:1] == b"{":
                     raw_cache.write_bytes(resp.content)
-                    break
+                    # Verify valid audio stream with ffprobe
+                    try:
+                        if probe_duration(raw_cache) > 0.5:
+                            break
+                    except Exception:
+                        raw_cache.unlink(missing_ok=True)
                 last_err = f"HTTP {resp.status_code}: {resp.text[:240]}"
             except Exception as e:
                 last_err = str(e)
@@ -281,14 +290,14 @@ def synth_clip_openrouter(api_key: str, spoken: str, out_wav: Path):
         else:
             raise RuntimeError(f"OpenRouter TTS failed after 4 attempts: {last_err}")
 
-    # Studio vocal EQ + safe leading/trailing silence trim via areverse (never cuts internal speech pauses!)
+    # Studio vocal EQ tuned for warm female narration + safe leading/trailing silence trim via areverse
     run_cmd([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(raw_cache),
         "-af", (
-            "highpass=f=80,"
-            "equalizer=f=240:t=q:w=1.2:g=1.2,"
-            "equalizer=f=3400:t=q:w=1.4:g=-1.0,"
+            "highpass=f=90,"
+            "equalizer=f=220:t=q:w=1.2:g=1.0,"
+            "equalizer=f=4200:t=q:w=1.6:g=-1.2,"
             "silenceremove=start_periods=1:start_threshold=-45dB,"
             "areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse"
         ),
