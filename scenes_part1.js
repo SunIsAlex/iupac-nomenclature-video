@@ -262,12 +262,12 @@
     ctx.fillStyle = P.crimson;
     ctx.font = `700 20px ${F.sans}`;
     ctx.textAlign = "center";
-    ctx.fillText("↓   省略碳字母 C 与碳上 H，突出官能团 -OH   ↓", 599, 344);
+    ctx.fillText("↓   省略碳字母 C 与碳上 H，突出官能团 -OH   ↓", 599, 340);
     ctx.restore();
 
     // Skeletal 2-butanol (4 carbons: C1 down, C2 up + OH up, C3 down, C4 up)
-    const L = 114;
-    const { pts } = C.buildZigzag(4, 442, 488, L, true);
+    const L = 104;
+    const { pts } = C.buildZigzag(4, 452, 514, L, true);
     const ohPt = { x: pts[1].x, y: pts[1].y - L };
 
     for (let i = 0; i < 3; i++) {
@@ -281,24 +281,24 @@
     C.drawLeaderCallout(
       ctx,
       { x: pts[0].x - 10, y: pts[0].y + 8 },
-      { x: pts[0].x - 76, y: pts[0].y + 52 },
-      { x: pts[0].x - 94, y: pts[0].y + 52 },
+      { x: pts[0].x - 72, y: pts[0].y + 42 },
+      { x: pts[0].x - 90, y: pts[0].y + 42 },
       ["端点代表一个碳", "连 1 键 → 隐含 3 个 H (-CH₃)"],
       { align: "right", color: P.sage, lineColor: P.sage, fontSize: 18, progress: C.invLerp(0.55, 0.80, p1) }
     );
     C.drawLeaderCallout(
       ctx,
-      { x: ohPt.x + 56, y: ohPt.y },
-      { x: ohPt.x + 128, y: ohPt.y },
-      { x: ohPt.x + 148, y: ohPt.y },
+      { x: ohPt.x + 56, y: ohPt.y + 2 },
+      { x: ohPt.x + 124, y: ohPt.y + 18 },
+      { x: ohPt.x + 144, y: ohPt.y + 18 },
       ["杂原子 (O/N) 上的 H", "必须明确写出！"],
       { align: "left", color: P.oxfordBlue, lineColor: P.oxfordBlue, fontSize: 18, progress: C.invLerp(0.62, 0.86, p1) }
     );
     C.drawLeaderCallout(
       ctx,
       { x: pts[2].x + 10, y: pts[2].y + 10 },
-      { x: pts[2].x + 74, y: pts[2].y + 52 },
-      { x: pts[2].x + 92, y: pts[2].y + 52 },
+      { x: pts[2].x + 70, y: pts[2].y + 42 },
+      { x: pts[2].x + 88, y: pts[2].y + 42 },
       ["每个折点代表一个碳", "按碳四价补足隐含 H"],
       { align: "left", color: P.sage, lineColor: P.sage, fontSize: 18, progress: C.invLerp(0.70, 0.94, p1) }
     );

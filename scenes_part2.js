@@ -227,7 +227,7 @@
     // === LEFT CARD: 羧酸 (-COOH) -> 2-甲基丙酸 ===
     C.drawWarmCard(ctx, 72, 156, 816, 578, { progress: C.invLerp(0.02, 0.18, p1) });
     ctx.save();
-    C.fillRoundRect(ctx, 106, 186, 300, 40, 20, "#FDF2F2", "#E8B0B0", 1.3);
+    C.fillRoundRect(ctx, 106, 186, 356, 40, 20, "#FDF2F2", "#E8B0B0", 1.3);
     ctx.fillStyle = P.crimsonDark;
     ctx.font = `700 20px ${F.sans}`;
     ctx.textAlign = "left";
