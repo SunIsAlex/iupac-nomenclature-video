@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>高中有机化学 IUPAC 系统命名法 · Clayden 暖纸手绘墨韵版</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #FBF8F1;
+      font-family: "Noto Sans CJK SC", "Noto Sans SC", "Liberation Sans", Arial, sans-serif;
+    }
+    #stage {
+      display: block;
+      width: 1920px;
+      height: 1080px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="beats_data.js"></script>
+  <script src="clayden_chem.js"></script>
+  <script src="scenes_part1.js"></script>
+  <script src="scenes_part2.js"></script>
+  <script>
+  (function () {
+    "use strict";
+    const C = window.ClaydenChem;
+    const P = C.PALETTE;
+    const SCENES = window.IUPAC_SCENES || {};
+    const W = 1920;
+    const H = 1080;
+    const DPR = 2;
+
+    const canvas = document.getElementById("stage");
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    const ctx = canvas.getContext("2d");
+
+    const TIMING = window.__LESSON_TIMING__ || window.__SAMPLE_TIMING__ || {
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      duration: 240,
+      beats: [],
+    };
+    const BEATS = TIMING.beats;
+
+    // Group beats by scene ID (S01..S14)
+    const SCENE_SPANS = {};
+    for (const b of BEATS) {
+      const sid = b.scene;
+      if (!SCENE_SPANS[sid]) {
+        SCENE_SPANS[sid] = { id: sid, start: b.start, end: b.end, b0: b, b1: null, beats: [b] };
+      } else {
+        SCENE_SPANS[sid].end = Math.max(SCENE_SPANS[sid].end, b.end);
+        SCENE_SPANS[sid].b1 = b;
+        SCENE_SPANS[sid].beats.push(b);
+      }
+    }
+
+    window.__VIDEO_META__ = {
+      width: W,
+      height: H,
+      fps: TIMING.fps || 30,
+      duration: TIMING.duration || 240,
+    };
+
+    function getActiveBeat(t) {
+      for (let i = 0; i < BEATS.length; i++) {
+        if (t >= BEATS[i].start && t < BEATS[i].end) return BEATS[i];
+      }
+      return BEATS[BEATS.length - 1];
+    }
+
+    function renderAt(tSec) {
+      const dur = Math.max(0.1, TIMING.duration || 1);
+      const t = Math.max(0, Math.min(dur, Number(tSec) || 0));
+      const beat = getActiveBeat(t);
+      if (!beat) return;
+      const span = SCENE_SPANS[beat.scene];
+
+      ctx.save();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      // Style B Warm Oxford Cream Paper ground
+      C.drawWarmPaperBackground(ctx, W, H);
+
+      // Render active scene
+      const fn = SCENES[beat.scene];
+      if (typeof fn === "function") {
+        fn(ctx, t, span);
+      }
+
+      // Smooth warm-paper crossfade at scene boundaries (0.24s)
+      const fadeIn = C.invLerp(span.start, span.start + 0.24, t);
+      const isLast = beat.scene === BEATS[BEATS.length - 1].scene;
+      const fadeOut = isLast ? 1 : 1 - C.invLerp(span.end - 0.20, span.end, t);
+      const edgeFade = Math.min(fadeIn, fadeOut);
+      if (edgeFade < 0.999) {
+        ctx.fillStyle = `rgba(251, 248, 241, ${(1 - edgeFade) * 0.90})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Bottom Style B Warm Editorial Subtitle Pill
+      const subIn = C.invLerp(beat.start, beat.start + 0.20, t);
+      const subOut = 1 - C.invLerp(beat.end - 0.16, beat.end, t);
+      C.drawSubtitlePill(ctx, beat.subtitle, {
+        alpha: Math.min(subIn, subOut),
+        bg: "rgba(255, 253, 249, 0.96)",
+        border: "#D8C9AE",
+        accentColor: P.oxfordBlue,
+      });
+
+      // Subtle bottom warm-crimson progress hairline
+      const progW = (t / dur) * W;
+      ctx.fillStyle = "rgba(179, 36, 40, 0.14)";
+      ctx.fillRect(0, H - 5, W, 5);
+      ctx.fillStyle = P.crimson;
+      ctx.fillRect(0, H - 5, progW, 5);
+
+      ctx.restore();
+    }
+
+    window.__seekTo = function (tSec) {
+      renderAt(tSec);
+    };
+
+    renderAt(0.0);
+  })();
+  </script>
+</body>
+</html>
