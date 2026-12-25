@@ -247,8 +247,8 @@
         ctx.fillText("Clayden 正误对照 · 错误编号方向", 1298, 198);
 
         // Mini molecule in Muted Olive-Gold (#928454)
-        const wL = 68;
-        const wZ = C.buildZigzag(5, 1442, 314, wL, true);
+        const wL = 66;
+        const wZ = C.buildZigzag(5, 1445, 306, wL, true);
         const wOH = { x: wZ.pts[1].x, y: wZ.pts[1].y - wL };
         const wMe = { x: wZ.pts[3].x, y: wZ.pts[3].y - wL };
         for (let i = 0; i < 4; i++) {
@@ -730,20 +730,20 @@
         ctx.save();
         ctx.globalAlpha = scanP;
         // Carboxyl halo (-COOH) — Winning Principal Functional Group
-        C.fillRoundRect(ctx, pts[3].x - 42, c1O.y - 38, dx + 128, c1OH.y - c1O.y + 76, 20, "rgba(198, 40, 40, 0.08)", P.crimson, 2.0);
+        C.fillRoundRect(ctx, pts[3].x - 44, c1O.y - 46, dx + 132, c1OH.y - c1O.y + 84, 20, "rgba(198, 40, 40, 0.08)", P.crimson, 2.0);
         // Hydroxyl halo (-OH) — Demoted to Substituent
-        C.fillRoundRect(ctx, c3OH.x - 44, c3OH.y - 36, 108, L + 52, 20, P.tealSoft, P.teal, 1.8);
+        C.fillRoundRect(ctx, c3OH.x - 46, c3OH.y - 46, 112, L + 62, 20, P.tealSoft, P.teal, 1.8);
 
-        // Mini badges on halos
-        C.fillRoundRect(ctx, pts[3].x + 28, c1O.y - 54, 174, 34, 17, P.crimson, null);
+        // Mini badges cleanly perched above halos (generous breathing room above O / OH)
+        C.fillRoundRect(ctx, pts[3].x + 28, c1O.y - 66, 178, 34, 17, P.crimson, null);
         ctx.fillStyle = "#FFFFFF";
         ctx.font = `700 17px ${F.sans}`;
         ctx.textAlign = "center";
-        ctx.fillText("★ 主官能团 · 羧基", pts[3].x + 115, c1O.y - 36);
+        ctx.fillText("★ 主官能团 · 羧基", pts[3].x + 117, c1O.y - 48);
 
-        C.fillRoundRect(ctx, c3OH.x - 98, c3OH.y - 54, 178, 34, 17, P.teal, null);
+        C.fillRoundRect(ctx, c3OH.x - 98, c3OH.y - 66, 180, 34, 17, P.teal, null);
         ctx.fillStyle = "#FFFFFF";
-        ctx.fillText("降为取代基 · 羟基", c3OH.x - 9, c3OH.y - 36);
+        ctx.fillText("降为取代基 · 羟基", c3OH.x - 8, c3OH.y - 48);
         ctx.restore();
       }
 
@@ -811,7 +811,7 @@
         { pt: pts[3], num: 1, dx: -36, dy: -28, bg: P.crimson, fg: "#FFFFFF", bd: P.crimson, emph: true },
         { pt: pts[2], num: 2, dx: 0,   dy: 38,  bg: "#FFFFFF", fg: P.oxfordBlue, bd: P.oxfordBlue, emph: false },
         { pt: pts[1], num: 3, dx: 36,  dy: -28, bg: P.teal,    fg: "#FFFFFF", bd: P.teal, emph: true },
-        { pt: pts[0], num: 4, dx: -26, dy: 28,  bg: "#FFFFFF", fg: P.oxfordBlue, bd: P.oxfordBlue, emph: false },
+        { pt: pts[0], num: 4, dx: -6,  dy: -38, bg: "#FFFFFF", fg: P.oxfordBlue, bd: P.oxfordBlue, emph: false },
       ];
       cLocs.forEach((cl, idx) => {
         const lp = C.invLerp(0.06 + idx * 0.08, 0.22 + idx * 0.08, p2);
@@ -991,7 +991,7 @@
         });
 
         // Final assembled name card
-        const finP = C.easeOutBack(C.invLerp(0.72, 0.92, p2));
+        const finP = C.easeOutBack(C.invLerp(0.58, 0.78, p2));
         ctx.save();
         ctx.globalAlpha = C.clamp01(finP);
         ctx.fillStyle = P.crimson;

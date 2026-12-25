@@ -96,11 +96,11 @@ async def synth_clip(spoken: str, out_wav: Path):
     if not mp3_path.exists() or mp3_path.stat().st_size == 0:
         comm = edge_tts.Communicate(spoken, voice=VOICE, rate=RATE)
         await comm.save(str(mp3_path))
-    # Convert to clean 48kHz mono PCM wav with gentle speech EQ & trimmed silence
+    # Convert to clean 48kHz mono PCM wav with gentle speech EQ (trim ONLY leading/trailing silence, never internal pauses!)
     run_cmd([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(mp3_path),
-        "-af", "highpass=f=85,silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_duration=0.18:stop_threshold=-45dB",
+        "-af", "highpass=f=85,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
         "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le",
         str(out_wav),
     ])

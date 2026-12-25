@@ -1,5 +1,7 @@
 # --- remote-video-render ---
 node_modules/
+__pycache__/
+*.pyc
 *.mp4
 shard_*.mp4
 concat.txt
