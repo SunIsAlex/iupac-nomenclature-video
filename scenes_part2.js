@@ -522,72 +522,102 @@
       { align: "right", color: P.inkSub, lineColor: "#94A3B8", fontSize: 19, progress: C.invLerp(0.30, 0.56, p2) }
     );
 
-    // Right Warm Card: High-School Priority Ladder
+    // Right Warm Card: High-School Priority Ladder + 9-Character Mnemonic ("羧醛醇，氨烯苯，甲卤硝")
     C.drawWarmCard(ctx, 1214, 156, 634, 558, { progress: C.invLerp(0.08, 0.30, p1) });
     ctx.save();
     ctx.fillStyle = P.oxfordBlue;
     ctx.font = `700 24px ${F.sans}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("高中核心官能团优先顺序阶梯", 1246, 196);
-    ctx.fillStyle = P.inkMuted;
-    ctx.font = `500 17px ${F.sans}`;
-    ctx.fillText("口诀：羧 > 酯 > 醛 > 酮 > 醇 > 烯炔 > 卤代", 1246, 226);
+    ctx.fillText("高中官能团优先顺序阶梯", 1246, 192);
+
+    // Signature 9-Character Mnemonic Banner: 羧醛醇，氨烯苯，甲卤硝
+    const mnP = C.easeOutBack(C.invLerp(0.16, 0.42, p1));
+    ctx.save();
+    ctx.globalAlpha *= C.clamp01(mnP);
+    C.fillRoundRect(ctx, 1246, 214, 570, 56, 12, P.ruleYellow, P.ruleYellowBorder, 1.8);
+    ctx.fillStyle = "#7D4D12";
+    ctx.font = `700 18px ${F.sans}`;
+    ctx.textAlign = "left";
+    ctx.fillText("九字速记：", 1264, 243);
+
+    // Three color-coded rhythm triplets: 羧醛醇 · 氨烯苯 · 甲卤硝
+    const trips = [
+      { x: 1364, w: 122, txt: "羧 醛 醇", col: P.crimsonDark, bg: "#FDF2F2", bd: "#EBB4B4" },
+      { x: 1516, w: 122, txt: "氨 烯 苯", col: P.oxfordBlue,  bg: P.oxfordBlueTint, bd: P.oxfordBlueBorder },
+      { x: 1668, w: 122, txt: "甲 卤 硝", col: P.sage,        bg: P.sageLight, bd: P.sageBorder },
+    ];
+    trips.forEach((tp, idx) => {
+      C.fillRoundRect(ctx, tp.x, 224, tp.w, 36, 9, tp.bg, tp.bd, 1.4);
+      ctx.fillStyle = tp.col;
+      ctx.font = `700 22px ${F.serif}`;
+      ctx.textAlign = "center";
+      ctx.fillText(tp.txt, tp.x + tp.w / 2, 243);
+      if (idx < 2) {
+        ctx.fillStyle = "#9C6B28";
+        ctx.font = `700 20px ${F.sans}`;
+        ctx.fillText("›", tp.x + tp.w + 15, 243);
+      }
+    });
+    ctx.restore();
 
     const tiers = [
-      { rank: "1", name: "羧基", formula: "-COOH", suffix: "后缀：某酸", role: "win" },
-      { rank: "2", name: "酯基", formula: "-COOR", suffix: "后缀：某酸某酯", role: "dim" },
-      { rank: "3", name: "醛基", formula: "-CHO",  suffix: "后缀：某醛", role: "dim" },
-      { rank: "4", name: "酮羰基", formula: ">C=O", suffix: "后缀：某酮", role: "dim" },
-      { rank: "5", name: "羟基", formula: "-OH",   suffix: "前缀：羟基 / 后缀：醇", role: "sub" },
-      { rank: "6", name: "重键 / 卤素", formula: "C=C · -X", suffix: "烯/炔 · 卤代 · 烷基", role: "dim" },
+      { rank: "羧", name: "羧基 / 酯基", formula: "-COOH · -COOR", suffix: "后缀：某酸 / 某酯", role: "win" },
+      { rank: "醛", name: "醛基 / 酮羰基", formula: "-CHO · >C=O",  suffix: "后缀：某醛 / 某酮", role: "dim" },
+      { rank: "醇", name: "羟基（醇/酚）", formula: "-OH",          suffix: "前缀：羟基 / 后缀：醇", role: "sub" },
+      { rank: "氨", name: "氨基（胺）",   formula: "-NH₂",         suffix: "后缀：某胺 / 前缀：氨基", role: "dim" },
+      { rank: "烯", name: "烯炔 / 苯环",  formula: "C=C · C≡C · Ph", suffix: "烯/炔 · 苯基", role: "dim" },
+      { rank: "甲", name: "甲(烷) / 卤 / 硝", formula: "-R · -X · -NO₂", suffix: "一律作前缀取代基", role: "dim" },
     ];
     const hiP = C.easeOutCubic(C.invLerp(0.45, 0.80, p1));
     tiers.forEach((tr, idx) => {
-      const ry = 254 + idx * 72;
+      const ry = 286 + idx * 68;
+      const rh = 58;
       let bg = "#FAF7F0", bd = "#E0D6C3", badgeBg = "#D5C8B0", badgeFg = "#4A3B23", nameCol = "#334155", alpha = 1;
       if (tr.role === "win" && hiP > 0.05) {
         bg = "#FDF2F2"; bd = P.crimson; badgeBg = P.crimson; badgeFg = "#FFFFFF"; nameCol = P.crimsonDark;
       } else if (tr.role === "sub" && hiP > 0.05) {
         bg = P.tealLight; bd = P.teal; badgeBg = P.teal; badgeFg = "#FFFFFF"; nameCol = P.teal;
       } else if (hiP > 0.05) {
-        alpha = C.lerp(1.0, 0.48, hiP);
+        alpha = C.lerp(1.0, 0.50, hiP);
       }
       ctx.save();
       ctx.globalAlpha *= alpha;
-      C.fillRoundRect(ctx, 1246, ry, 570, 60, 10, bg, bd, tr.role === "dim" ? 1.2 : 2.0);
+      C.fillRoundRect(ctx, 1246, ry, 570, rh, 10, bg, bd, tr.role === "dim" ? 1.2 : 2.0);
 
+      // Character badge
       ctx.beginPath();
-      ctx.arc(1276, ry + 30, 16, 0, Math.PI * 2);
+      ctx.arc(1276, ry + rh / 2, 17, 0, Math.PI * 2);
       ctx.fillStyle = badgeBg;
       ctx.fill();
       ctx.fillStyle = badgeFg;
-      ctx.font = `700 18px ${F.atom}`;
+      ctx.font = `700 18px ${F.serif}`;
       ctx.textAlign = "center";
-      ctx.fillText(tr.rank, 1276, ry + 31);
+      ctx.fillText(tr.rank, 1276, ry + rh / 2 + 1);
 
       ctx.fillStyle = nameCol;
-      ctx.font = `700 21px ${F.sans}`;
+      ctx.font = `700 20px ${F.sans}`;
       ctx.textAlign = "left";
-      ctx.fillText(tr.name, 1306, ry + 31);
+      ctx.fillText(tr.name, 1304, ry + rh / 2 + 1);
 
       ctx.fillStyle = P.inkSub;
-      ctx.font = `600 18px ${F.atom}`;
-      ctx.fillText(tr.formula, idx === 5 ? 1438 : 1388, ry + 31);
+      ctx.font = `600 16px ${F.atom}`;
+      const fX = idx === 5 ? 1474 : idx === 2 ? 1458 : 1446;
+      ctx.fillText(tr.formula, fX, ry + rh / 2 + 1);
 
       ctx.textAlign = "right";
       if (tr.role === "win" && hiP > 0.4) {
         ctx.fillStyle = P.crimson;
-        ctx.font = `700 19px ${F.sans}`;
-        ctx.fillText("★ 胜出 → 后缀“酸”", 1798, ry + 31);
+        ctx.font = `700 18px ${F.sans}`;
+        ctx.fillText("★ 胜出 → 后缀“酸”", 1800, ry + rh / 2 + 1);
       } else if (tr.role === "sub" && hiP > 0.4) {
         ctx.fillStyle = P.teal;
-        ctx.font = `700 19px ${F.sans}`;
-        ctx.fillText("降级 → 前缀“羟基”", 1798, ry + 31);
+        ctx.font = `700 18px ${F.sans}`;
+        ctx.fillText("降级 → 前缀“羟基”", 1800, ry + rh / 2 + 1);
       } else {
         ctx.fillStyle = P.inkMuted;
-        ctx.font = `500 17px ${F.sans}`;
-        ctx.fillText(tr.suffix, 1798, ry + 31);
+        ctx.font = `500 16px ${F.sans}`;
+        ctx.fillText(tr.suffix, 1800, ry + rh / 2 + 1);
       }
       ctx.restore();
     });
@@ -824,8 +854,8 @@
       460,
       368,
       [
-        "取代苯母体优先级速记：",
-        "",
+        "取代苯母体优先级（套用九字口诀）：",
+        { text: "  「羧醛醇，氨烯苯，甲卤硝」", weight: 700, color: P.crimsonDark, size: 19 },
         "  苯甲酸 (-COOH)",
         "      ↓  高于",
         "  苯酚 (-OH)",
@@ -834,9 +864,9 @@
         "      ↓  高于",
         "  卤代苯 / 硝基苯",
         "",
-        "高优基团所在碳恒为 1 号！",
+        { text: "高优基团所在碳恒为 1 号！", weight: 700, color: P.sage, size: 19 },
       ],
-      { progress: C.invLerp(0.55, 0.84, p2), fontSize: 19, lineGap: 29 }
+      { progress: C.invLerp(0.55, 0.84, p2), fontSize: 18, lineGap: 29 }
     );
     ctx.restore();
   };
@@ -1239,9 +1269,9 @@
         x: 72, y: 158, num: "01", title: "一找主官能团",
         col: P.crimson, bg: "#FDF2F2", bd: "#EBB4B4",
         lines: [
-          "优先顺序：羧基 > 酯基 > 醛基 > 酮羰基 > 羟基 > 碳碳重键 > 卤素/烷基",
-          "• 优先级最高者决定母体后缀（酸 / 酯 / 醛 / 酮 / 醇 / 烯 / 炔）",
-          "• 其余次要官能团降级为前缀取代基（如 羟基-、氯-、甲基-）",
+          "必背九字口诀：「羧醛醇，氨烯苯，甲卤硝」",
+          "• 羧(酸/酯) > 醛(酮) > 醇(酚) > 氨 > 烯(炔) > 苯 > 甲(烷) > 卤 > 硝",
+          "• 排在最前者定母体后缀与最小位号，其余降级作前缀取代基",
         ],
       },
       {

@@ -112,11 +112,13 @@ jobs:
 
       - name: Build formulas & audio (if build_audio=true)
         if: inputs.custom_render_cmd == '' && inputs.build_audio
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           if [ -f package.json ]; then
             npm ci --no-audit --no-fund || npm install --no-audit --no-fund mathjax-full
           fi
-          pip install --quiet numpy pillow edge-tts
+          pip install --quiet numpy pillow requests
           if [ -f scripts/build_latex_svgs.mjs ]; then
             node scripts/build_latex_svgs.mjs
           fi

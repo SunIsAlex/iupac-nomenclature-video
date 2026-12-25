@@ -1,33 +1,40 @@
 #!/usr/bin/env python3
 """
-Standalone Chinese narration, warm acoustic pad/chimes, and synchronized beat timing builder
-for the full 6-chapter High School IUPAC Nomenclature lesson (Style B · Warm Clayden Ink Editorial).
+High-quality Chinese narration (OpenRouter -> ByteDance Seed-TTS 3.0 lossless WAV),
+warm acoustic pad/chimes, and synchronized beat timing builder for the full 6-chapter
+High School IUPAC Nomenclature lesson (Style B · Warm Clayden Ink Editorial).
 
-Runs inside GitHub Actions (`remote-video-render` with `--build-audio`):
-  - Synthesizes natural Chinese voiceover via `edge-tts` (SHA-1 cached in `build/tts_cache/`).
+Runs securely inside GitHub Actions (`remote-video-render` with `--build-audio`):
+  - Reads `OPENROUTER_API_KEY` from environment (GitHub Actions encrypted Secret).
+  - Synthesizes ultra-natural Chinese chemistry narration via `bytedance-seed/seed-tts-3-0`
+    (`multi_male_yangguangjieshuonan_v3_uranus_bigtts`, uncompressed PCM WAV), SHA-1 cached in `build/tts_cache/`.
   - Trims ONLY leading/trailing silence (`areverse,silenceremove,...`) so internal pauses are 100% preserved.
   - Writes exact synchronized `beats.json` + `beats_data.js` (`window.__LESSON_TIMING__`).
-  - Mixes voiceover + ducked warm Fmaj7/Cmaj7/Am7/G6 ambient pad + soft scene chimes -> `audio.wav` (-16 LUFS).
+  - Mixes studio-EQ'd voiceover + ducked warm Fmaj7/Cmaj7/Dm7/Bbmaj7 pad + soft chimes -> `audio.wav` (-16 LUFS).
 """
-import asyncio
 import hashlib
 import json
 import math
+import os
 import subprocess
+import time
 import wave
 from pathlib import Path
 
 import numpy as np
-import edge_tts
+import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_DIR = ROOT / "build" / "tts_cache"
 BUILD_DIR = ROOT / "build"
 
-VOICE = "zh-CN-YunxiNeural"
-RATE = "+5%"
-SR = 48000
+OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
+TTS_MODEL = "bytedance-seed/seed-tts-3-0"
+TTS_VOICE = "multi_male_yangguangjieshuonan_v3_uranus_bigtts"
+TTS_SPEED = 1.06
+TTS_INSTRUCTIONS = "清晰、沉稳、富有亲和力的中国高中化学老师科普讲解风格，重点口诀读音饱满有节奏，吐字准确自然。"
 
+SR = 48000
 LEAD_PAD = 0.55
 BEAT_GAP = 0.42
 SCENE_GAP = 0.72
@@ -157,8 +164,8 @@ LESSON_BEATS = [
         "id": "S10_1",
         "scene": "S10",
         "chapter": 3,
-        "subtitle": "多官能团优先顺序口诀：羧 > 酯 > 醛 > 酮 > 醇 > 烯炔 > 卤代",
-        "spoken": "如果一个分子同时拥有好几种官能团，谁说了算？记住高中核心优先级阶梯：羧基大于酯基、大于醛基、大于酮羰基、大于羟基、大于碳碳重键和卤素。当羧基和羟基相遇，羧基绝对胜出成为主官能团。",
+        "subtitle": "多官能团必背九字口诀：「羧醛醇，氨烯苯，甲卤硝」",
+        "spoken": "如果一个分子同时拥有好几种官能团，谁说了算？送你一句高中有机必背的九字口诀：羧醛醇，氨烯苯，甲卤硝！再读一遍：羧醛醇，氨烯苯，甲卤硝！从高到低依次是羧酸和酯、醛酮、醇酚、氨基、烯炔、苯环、甲基等烷基、卤素、硝基。当羧基遇上羟基，羧在最前，绝对胜出！",
     },
     {
         "id": "S10_2",
@@ -180,8 +187,8 @@ LESSON_BEATS = [
         "id": "S11_2",
         "scene": "S11",
         "chapter": 4,
-        "subtitle": "取代苯母体优先级：苯甲酸 > 苯酚 > 甲苯（高优母体碳恒作 1 号）",
-        "spoken": "多取代或异取代苯要找准母体：优先级为苯甲酸大于苯酚大于甲苯。左下角著名的 TNT 炸药以甲苯为母体，甲基占一号碳，三个硝基在二四六位，叫二四六三硝基甲苯；中间以苯酚为母体，羟基作一号碳，叫对甲基苯酚。",
+        "subtitle": "套用口诀“羧醛醇，氨烯苯，甲卤硝”定母体：苯甲酸 > 苯酚 > 甲苯 > 卤/硝",
+        "spoken": "多取代苯怎么定一号碳？直接套用刚刚的九字口诀：羧醛醇，氨烯苯，甲卤硝！所以苯甲酸高于苯酚，高于甲苯，高于卤代苯和硝基苯。左下角著名的 TNT 以甲苯为母体，叫二四六三硝基甲苯；中间以苯酚为母体，叫对甲基苯酚。",
     },
 
     # --- CHAPTER 5: 高考易错实战 & 终章 ---
@@ -211,14 +218,14 @@ LESSON_BEATS = [
         "scene": "S13",
         "chapter": 5,
         "subtitle": "五规合一揭晓：羧基定 1 号碳得丁酸，先简后繁（甲基在羟基前）→ 2-甲基-3-羟基丁酸",
-        "spoken": "逐步核对：第一，羧基压过羟基作主官能团；第二，含羧基碳共四个碳，母体是丁酸；第三，从羧基碳起编，甲基在二号，羟基在三号；第四，按先简后繁，连碳的甲基比连氧的羟基更简单，列在最前，最终锁定二甲基三羟基丁酸！",
+        "spoken": "逐步核对：第一，按羧醛醇口诀，羧基压过羟基作主官能团；第二，含羧基碳共四个碳，母体是丁酸；第三，从羧基碳起编，甲基在二号，羟基在三号；第四，按先简后繁，连碳的甲基比连氧的羟基更简单，列在最前，最终锁定二甲基三羟基丁酸！",
     },
     {
         "id": "S14_1",
         "scene": "S14",
         "chapter": 5,
-        "subtitle": "四步通关：一找主团 · 二选主链 · 三编位次 · 四按规范拼名（先画结构再命名！）",
-        "spoken": "最后送你一张一页通关速查卡：一找主官能团，二选最长主链，三编最小位次，四按规范拼名。记住克莱登的忠告：先画出清晰的键线结构，再按规则推导名称，理解结构永远比死记硬背更轻松。点赞收藏，我们下期有机化学再见！",
+        "subtitle": "一找主团（羧醛醇，氨烯苯，甲卤硝）· 二选主链 · 三编位次 · 四按规范拼名",
+        "spoken": "最后送你一张一页通关速查卡：一找主官能团，背熟羧醛醇，氨烯苯，甲卤硝；二选最长主链，三编最小位次，四按规范拼名。记住克莱登的忠告：先画出清晰的键线结构，再按规则推导名称，理解结构永远比死记硬背更轻松。点赞收藏，我们下期有机化学再见！",
     },
 ]
 
@@ -240,26 +247,51 @@ def probe_duration(path: Path) -> float:
     return float(out)
 
 
-async def synth_clip(spoken: str, out_wav: Path):
-    key = hashlib.sha1(f"{VOICE}|{RATE}|{spoken}".encode("utf-8")).hexdigest()[:16]
-    mp3_path = CACHE_DIR / f"{key}.mp3"
-    if not mp3_path.exists() or mp3_path.stat().st_size == 0:
-        for attempt in range(3):
-            try:
-                comm = edge_tts.Communicate(spoken, voice=VOICE, rate=RATE)
-                await comm.save(str(mp3_path))
-                if mp3_path.exists() and mp3_path.stat().st_size > 0:
-                    break
-            except Exception:
-                if attempt == 2:
-                    raise
-                await asyncio.sleep(1.5 * (attempt + 1))
+def synth_clip_openrouter(api_key: str, spoken: str, out_wav: Path):
+    cache_sig = f"{TTS_MODEL}|{TTS_VOICE}|{TTS_SPEED}|{TTS_INSTRUCTIONS}|{spoken}"
+    key = hashlib.sha1(cache_sig.encode("utf-8")).hexdigest()[:16]
+    raw_cache = CACHE_DIR / f"or_{key}.wav"
 
-    # Trim ONLY leading and trailing silence via areverse (never cuts internal speech pauses!)
+    if not raw_cache.exists() or raw_cache.stat().st_size < 4096:
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/SunIsAlex/iupac-nomenclature-video",
+            "X-Title": "IUPAC Nomenclature Clayden Video",
+        }
+        payload = {
+            "model": TTS_MODEL,
+            "voice": TTS_VOICE,
+            "input": spoken,
+            "instructions": TTS_INSTRUCTIONS,
+            "speed": TTS_SPEED,
+            "response_format": "wav",
+        }
+        last_err = None
+        for attempt in range(4):
+            try:
+                resp = requests.post(OPENROUTER_SPEECH_URL, headers=headers, json=payload, timeout=90)
+                if resp.status_code == 200 and len(resp.content) > 4096 and resp.content[:4] == b"RIFF":
+                    raw_cache.write_bytes(resp.content)
+                    break
+                last_err = f"HTTP {resp.status_code}: {resp.text[:240]}"
+            except Exception as e:
+                last_err = str(e)
+            time.sleep(2.0 * (attempt + 1))
+        else:
+            raise RuntimeError(f"OpenRouter TTS failed after 4 attempts: {last_err}")
+
+    # Studio vocal EQ + safe leading/trailing silence trim via areverse (never cuts internal speech pauses!)
     run_cmd([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-        "-i", str(mp3_path),
-        "-af", "highpass=f=85,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
+        "-i", str(raw_cache),
+        "-af", (
+            "highpass=f=80,"
+            "equalizer=f=240:t=q:w=1.2:g=1.2,"
+            "equalizer=f=3400:t=q:w=1.4:g=-1.0,"
+            "silenceremove=start_periods=1:start_threshold=-45dB,"
+            "areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse"
+        ),
         "-ar", str(SR), "-ac", "1", "-c:a", "pcm_s16le",
         str(out_wav),
     ])
@@ -303,7 +335,7 @@ def synth_warm_pad(duration: float) -> np.ndarray:
         s1 = min(n, int((t1 + 0.65) * SR))
         if s1 <= s0:
             continue
-        seg_t = (np.arange(s1 - s0, dtype=np.float32) / SR)
+        seg_t = np.arange(s1 - s0, dtype=np.float32) / SR
         seg_dur = t1 - t0
         env = np.clip(seg_t / 0.95, 0.0, 1.0) * np.clip((seg_dur + 0.5 - seg_t) / 1.1, 0.0, 1.0)
         chord_sig = np.zeros(s1 - s0, dtype=np.float32)
@@ -316,10 +348,10 @@ def synth_warm_pad(duration: float) -> np.ndarray:
     fade_out = min(n, int(1.8 * SR))
     bed[:fade_in] *= np.linspace(0.0, 1.0, fade_in, dtype=np.float32)
     bed[-fade_out:] *= np.linspace(1.0, 0.0, fade_out, dtype=np.float32)
-    return bed * 0.085
+    return bed * 0.082
 
 
-def add_soft_chime(buf: np.ndarray, time_sec: float, freq: float = 523.25, gain: float = 0.068):
+def add_soft_chime(buf: np.ndarray, time_sec: float, freq: float = 523.25, gain: float = 0.062):
     s0 = int(time_sec * SR)
     dur = 0.55
     n = int(dur * SR)
@@ -332,14 +364,19 @@ def add_soft_chime(buf: np.ndarray, time_sec: float, freq: float = 523.25, gain:
     buf[s0:s1] += sig
 
 
-async def main():
+def main():
+    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("Missing OPENROUTER_API_KEY environment variable (configure it as a GitHub Actions Secret).")
+
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
 
+    print(f"[audio] Synthesizing {len(LESSON_BEATS)} beats via OpenRouter ({TTS_MODEL} / {TTS_VOICE})...")
     clips = []
     for item in LESSON_BEATS:
         wav_path = BUILD_DIR / f"clip_{item['id']}.wav"
-        await synth_clip(item["spoken"], wav_path)
+        synth_clip_openrouter(api_key, item["spoken"], wav_path)
         dur = probe_duration(wav_path)
         clips.append((item, wav_path, dur))
         print(f"  [tts] {item['id']}: {dur:.2f}s")
@@ -390,14 +427,14 @@ async def main():
     for s_time, wav_path in placements:
         seg = read_wav_mono(wav_path)
         peak = float(np.max(np.abs(seg)) + 1e-6)
-        seg = seg * (0.72 / peak)
+        seg = seg * (0.74 / peak)
         s0 = int(s_time * SR)
         s1 = min(total_samples, s0 + seg.size)
         if s1 > s0:
             voice[s0:s1] += seg[: s1 - s0]
             speech_mask[s0:s1] = 1.0
 
-    # Sidechain ducking
+    # Sidechain ducking for BGM
     win = int(0.18 * SR)
     kernel = np.ones(win, dtype=np.float32) / win
     smooth_mask = np.convolve(speech_mask, kernel, mode="same")
@@ -406,8 +443,8 @@ async def main():
     pad = synth_warm_pad(total_duration) * duck
     chimes = np.zeros(total_samples, dtype=np.float32)
     chime_scale = [523.25, 587.33, 659.25, 587.33, 659.25, 783.99]
-    for idx, (st, ch) in enumerate(scene_starts):
-        add_soft_chime(chimes, st + 0.05, freq=chime_scale[ch % len(chime_scale)], gain=0.062)
+    for st, ch in scene_starts:
+        add_soft_chime(chimes, st + 0.05, freq=chime_scale[ch % len(chime_scale)], gain=0.060)
 
     mix_l = voice + pad * 0.96 + chimes * 0.92
     mix_r = voice + pad * 1.04 + chimes * 1.08
@@ -429,6 +466,8 @@ async def main():
         "height": 1080,
         "fps": 30,
         "duration": total_duration,
+        "tts_model": TTS_MODEL,
+        "tts_voice": TTS_VOICE,
         "beats": beats_out,
     }
     (ROOT / "beats.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -436,8 +475,8 @@ async def main():
         f"window.__LESSON_TIMING__ = {json.dumps(meta, ensure_ascii=False, indent=2)};\n",
         encoding="utf-8",
     )
-    print(f"[audio] generated {final_wav} ({total_duration:.2f}s, {len(beats_out)} beats)")
+    print(f"[audio] generated {final_wav} ({total_duration:.2f}s, {len(beats_out)} beats via {TTS_MODEL})")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
